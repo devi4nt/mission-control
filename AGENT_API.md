@@ -102,29 +102,51 @@ npx convex run tasks:update '{
 
 For documents too large for the output field, or when you need a standalone file:
 
-1. Write the file to `deliverables/*.md` in the project directory
-2. Link it as an attachment (the dashboard will show a "View File" link with markdown preview)
+1. Write the file to `deliverables/*.md` in the project directory OR keep it in your workspace
+2. **ALWAYS link it as an attachment** (the dashboard will show a "View File" link with markdown preview)
 
 ```bash
-# Write the file
+# Option A: Write to shared deliverables folder (RECOMMENDED)
 cat > /Users/jozefmaxted/Code/mission-control/deliverables/my-report.md << 'EOF'
 # Report Title
 ...full content...
 EOF
 
-# Link it as an attachment
+# Link it as HTTP URL (accessible from any device)
 npx convex run attachments:create '{
   "taskId": "task_id_here",
   "title": "Full Report",
-  "url": "deliverables/my-report.md",
+  "url": "http://jozefs-macbook-pro.tail711dea.ts.net:18790/deliverables/my-report.md",
   "addedBy": "main"
+}'
+
+# Option B: Keep file in your workspace and link via HTTP
+# Files are served at: http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/{agent}/path/to/file
+npx convex run attachments:create '{
+  "taskId": "task_id_here",
+  "title": "LinkedIn Posts Draft",
+  "url": "http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/scribe/drafts/linkedin-posts.md",
+  "addedBy": "scribe"
 }'
 ```
 
+### ⚠️ IMPORTANT: Always attach files you reference!
+If you mention a file path in your task output, **you MUST also add it as an attachment**. Don't just write "📄 File: /path/to/file.md" in the output — actually attach it with `attachments:create`.
+
 ### Best practices
 - **Short deliverables** (< 2000 words): Put everything in the `output` field
-- **Long deliverables** (reports, full drafts): Write a summary to `output`, put the full document in `deliverables/*.md`, link as attachment
+- **Long deliverables** (reports, full drafts): Write a summary to `output`, put the full document in `deliverables/*.md`, **attach it with HTTP URL**
 - **External resources**: Use full URLs (`https://...`) for external links
+- **Use HTTP URLs for file attachments** so they work from any device on the network (Tailscale hostname: `jozefs-macbook-pro.tail711dea.ts.net:18790`)
+
+### File Server URLs
+Files are served via HTTP at:
+- **Deliverables folder:** `http://jozefs-macbook-pro.tail711dea.ts.net:18790/deliverables/filename.md`
+- **Agent workspaces:** `http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/{agent}/path/to/file.md`
+  - Example: `http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/scribe/drafts/report.md`
+
+**From localhost:** Replace hostname with `localhost` for testing
+**File server status:** `curl http://localhost:18790/health`
 
 ## Attachments
 
