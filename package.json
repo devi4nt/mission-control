@@ -12,9 +12,9 @@
     "seed": "npx convex run seed:seedAll"
   },
   "dependencies": {
-    "@convex-vue/core": "^0.0.4",
     "@vueuse/core": "^14.2.0",
     "convex": "^1.31.7",
+    "convex-vue": "^0.1.5",
     "vue": "^3.5.24",
     "vue-router": "^5.0.1"
   },

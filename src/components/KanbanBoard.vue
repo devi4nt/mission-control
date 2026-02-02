@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useConvexQuery } from '@convex-vue/core'
+import { useConvexQuery } from 'convex-vue'
 import { api } from '../../convex/_generated/api'
 import TaskCard from './TaskCard.vue'
 

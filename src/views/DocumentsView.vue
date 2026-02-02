@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useConvexQuery } from '@convex-vue/core'
+import { useConvexQuery } from 'convex-vue'
 import { api } from '../../convex/_generated/api'
 import { formatRelativeTime, AGENT_BG_CLASSES, AGENT_TEXT_CLASSES } from '@/lib/agents'
 

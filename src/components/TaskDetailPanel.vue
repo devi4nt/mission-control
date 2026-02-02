@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, nextTick } from 'vue'
-import { useConvexQuery, useConvexMutation } from '@convex-vue/core'
+import { useConvexQuery, useConvexMutation } from 'convex-vue'
 import { api } from '../../convex/_generated/api'
 import {
   formatRelativeTime,
@@ -8,6 +8,17 @@ import {
   AGENT_BG_CLASSES,
   AGENT_TEXT_CLASSES,
 } from '@/lib/agents'
+
+const MENTION_REGEX = /@(main|scout|recon|scribe|mark|chip|canvas)\b/gi
+
+function renderMentions(text: string): string {
+  return text.replace(MENTION_REGEX, (_match, agentId: string) => {
+    const id = agentId.toLowerCase()
+    const bg = AGENT_BG_CLASSES[id] ?? ''
+    const fg = AGENT_TEXT_CLASSES[id] ?? ''
+    return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold ${bg} ${fg}">@${id}</span>`
+  })
+}
 import { renderMarkdown } from '@/lib/markdown'
 
 const props = defineProps<{
@@ -495,7 +506,7 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
                   </span>
                   <span class="text-[10px] text-ink-muted/50">{{ formatRelativeTime(comment.createdAt) }}</span>
                 </div>
-                <p class="text-xs text-ink-light leading-relaxed">{{ comment.content }}</p>
+                <p class="text-xs text-ink-light leading-relaxed" v-html="renderMentions(comment.content)"></p>
               </div>
             </div>
             <div v-if="!sortedComments.length" class="text-center py-4 text-xs text-ink-muted/50">
@@ -838,7 +849,7 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
                   </span>
                   <span class="text-[10px] text-ink-muted/50">{{ formatRelativeTime(comment.createdAt) }}</span>
                 </div>
-                <p class="text-sm text-ink-light leading-relaxed">{{ comment.content }}</p>
+                <p class="text-sm text-ink-light leading-relaxed" v-html="renderMentions(comment.content)"></p>
               </div>
             </div>
             <div v-if="!sortedComments.length" class="text-center py-12 text-xs text-ink-muted/50">

@@ -38,11 +38,21 @@ export const create = mutation({
     tags: v.array(v.string()),
   },
   handler: async (ctx, args) => {
-    return await ctx.db.insert("findings", {
+    const now = Date.now();
+    const findingId = await ctx.db.insert("findings", {
       ...args,
       status: "new",
-      createdAt: Date.now(),
+      createdAt: now,
     });
+
+    await ctx.db.insert("activity", {
+      agentId: args.agentId,
+      action: "finding",
+      summary: `Reported finding: ${args.title}`,
+      createdAt: now,
+    });
+
+    return findingId;
   },
 });
 

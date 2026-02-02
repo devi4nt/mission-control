@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { useConvexQuery } from '@convex-vue/core'
+import { useConvexQuery } from 'convex-vue'
 import { api } from '../../convex/_generated/api'
 import { statusColor, formatRelativeTime, AGENT_TEXT_CLASSES, AGENT_BG_CLASSES } from '@/lib/agents'
 

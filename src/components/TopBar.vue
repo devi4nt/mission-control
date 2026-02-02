@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { useConvexQuery } from '@convex-vue/core'
+import { useConvexQuery } from 'convex-vue'
 import { api } from '../../convex/_generated/api'
 
 const { data: agents } = useConvexQuery(api.agents.list, {})

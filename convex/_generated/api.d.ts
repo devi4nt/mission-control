@@ -14,6 +14,7 @@ import type * as attachments from "../attachments.js";
 import type * as comments from "../comments.js";
 import type * as documents from "../documents.js";
 import type * as findings from "../findings.js";
+import type * as notifications from "../notifications.js";
 import type * as seed from "../seed.js";
 import type * as tasks from "../tasks.js";
 
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   comments: typeof comments;
   documents: typeof documents;
   findings: typeof findings;
+  notifications: typeof notifications;
   seed: typeof seed;
   tasks: typeof tasks;
 }>;

@@ -62,6 +62,18 @@ export default defineSchema({
     updatedAt: v.number(),
   }),
 
+  notifications: defineTable({
+    agentId: v.string(),
+    type: v.string(),
+    content: v.string(),
+    taskId: v.optional(v.id("tasks")),
+    commentId: v.optional(v.id("comments")),
+    read: v.boolean(),
+    createdAt: v.number(),
+  })
+    .index("by_agentId", ["agentId"])
+    .index("by_agentId_read", ["agentId", "read"]),
+
   findings: defineTable({
     agentId: v.string(),
     title: v.string(),
