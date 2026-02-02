@@ -86,6 +86,36 @@ const hasDeliverables = computed(() => {
   return !!(task.value?.output || sortedAttachments.value.length)
 })
 
+// File preview modal
+const previewContent = ref<string | null>(null)
+const previewTitle = ref('')
+
+const isLocalPath = (url: string) => {
+  return !url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('file://')
+}
+
+const isMarkdownFile = (url: string) => /\.md$/i.test(url)
+
+const handleAttachmentClick = async (att: { url: string; title: string }) => {
+  if (isLocalPath(att.url) && isMarkdownFile(att.url)) {
+    try {
+      const resp = await fetch(`/${att.url}`)
+      if (resp.ok) {
+        const text = await resp.text()
+        previewContent.value = renderMarkdown(text)
+        previewTitle.value = att.title
+      }
+    } catch {
+      // Fall through to default link behaviour
+    }
+  }
+}
+
+const closePreview = () => {
+  previewContent.value = null
+  previewTitle.value = ''
+}
+
 const attachmentTypeIcon = (type: string) => {
   switch (type) {
     case 'doc': return 'D'
@@ -104,6 +134,11 @@ const attachmentTypeBg = (type: string) => {
     case 'link': return 'bg-agent-scribe/10 text-agent-scribe'
     default: return 'bg-cream-dark text-ink-muted'
   }
+}
+
+const attachmentHref = (url: string) => {
+  if (isLocalPath(url)) return `/${url}`
+  return url
 }
 
 const actionIcon = (action: string) => {
@@ -154,18 +189,11 @@ const handleAddAttachment = async () => {
   const url = attachmentUrl.value.trim()
   if (!url) return
   const title = attachmentTitle.value.trim() || url
-  // Infer type from URL
-  let type = 'link'
-  if (url.includes('docs.google.com/document')) type = 'doc'
-  else if (url.includes('docs.google.com/spreadsheets') || url.includes('sheets.google.com')) type = 'spreadsheet'
-  else if (url.match(/\.(pdf)$/i)) type = 'pdf'
-  else if (url.match(/\.(png|jpg|jpeg|gif|svg|webp)$/i)) type = 'image'
 
   await createAttachment.mutate({
     taskId: props.taskId as any,
     title,
     url,
-    type,
     addedBy: attachmentAgent.value,
   })
   attachmentUrl.value = ''
@@ -351,10 +379,11 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
             <a
               v-for="att in sortedAttachments"
               :key="att._id"
-              :href="att.url"
-              target="_blank"
+              :href="attachmentHref(att.url)"
+              :target="isLocalPath(att.url) ? undefined : '_blank'"
               rel="noopener"
               class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-border hover:border-border-dark hover:shadow-sm transition-all group bg-white"
+              @click="isLocalPath(att.url) && isMarkdownFile(att.url) ? ($event.preventDefault(), handleAttachmentClick(att)) : undefined"
             >
               <span
                 class="w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold shrink-0"
@@ -366,7 +395,10 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
                 <span class="text-xs font-medium text-ink group-hover:text-ink-light truncate block">
                   {{ att.title }}
                 </span>
-                <span class="text-[10px] text-ink-muted/50 truncate block">{{ att.url }}</span>
+                <div class="flex items-center gap-1.5">
+                  <span v-if="isLocalPath(att.url)" class="text-[10px] text-agent-recon font-medium">View File</span>
+                  <span class="text-[10px] text-ink-muted/50 truncate">{{ att.url }}</span>
+                </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <span
@@ -702,10 +734,11 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
               <a
                 v-for="att in sortedAttachments"
                 :key="att._id"
-                :href="att.url"
-                target="_blank"
+                :href="attachmentHref(att.url)"
+                :target="isLocalPath(att.url) ? undefined : '_blank'"
                 rel="noopener"
                 class="flex items-center gap-3 px-3 py-3 rounded-lg border border-border bg-white min-h-[44px]"
+                @click="isLocalPath(att.url) && isMarkdownFile(att.url) ? ($event.preventDefault(), handleAttachmentClick(att)) : undefined"
               >
                 <span
                   class="w-8 h-8 rounded flex items-center justify-center text-xs font-bold shrink-0"
@@ -715,7 +748,10 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
                 </span>
                 <div class="min-w-0 flex-1">
                   <span class="text-sm font-medium text-ink truncate block">{{ att.title }}</span>
-                  <span class="text-[10px] text-ink-muted/50 truncate block">{{ att.url }}</span>
+                  <div class="flex items-center gap-1.5">
+                    <span v-if="isLocalPath(att.url)" class="text-[10px] text-agent-recon font-medium">View File</span>
+                    <span class="text-[10px] text-ink-muted/50 truncate">{{ att.url }}</span>
+                  </div>
                 </div>
                 <span
                   v-if="getAgent(att.addedBy)"
@@ -870,6 +906,28 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
           <div v-if="!taskActivity?.length" class="text-center py-12 text-xs text-ink-muted/50">
             No activity recorded
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Markdown preview modal -->
+    <div
+      v-if="previewContent"
+      class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4 md:p-8"
+      @click.self="closePreview"
+    >
+      <div class="bg-cream rounded-xl border border-border shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col" @click.stop>
+        <div class="flex items-center justify-between px-5 py-3 border-b border-border bg-white rounded-t-xl shrink-0">
+          <span class="text-sm font-semibold text-ink truncate">{{ previewTitle }}</span>
+          <button
+            @click="closePreview"
+            class="w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-cream-dark transition-colors min-h-[44px] min-w-[44px]"
+          >
+            x
+          </button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-5">
+          <div v-html="previewContent"></div>
         </div>
       </div>
     </div>
