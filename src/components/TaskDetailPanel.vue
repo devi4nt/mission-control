@@ -93,6 +93,22 @@ const renderedOutput = computed(() => {
   return renderMarkdown(task.value.output)
 })
 
+const renderedDescription = computed(() => {
+  if (!task.value?.description) return ''
+  return renderMarkdown(task.value.description)
+})
+
+const renderCommentContent = (content: string): string => {
+  // First render markdown, then apply mention highlighting
+  const markdownHtml = renderMarkdown(content)
+  return markdownHtml.replace(MENTION_REGEX, (_match, agentId: string) => {
+    const id = agentId.toLowerCase()
+    const bg = AGENT_BG_CLASSES[id] ?? ''
+    const fg = AGENT_TEXT_CLASSES[id] ?? ''
+    return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold ${bg} ${fg}">@${id}</span>`
+  })
+}
+
 const hasDeliverables = computed(() => {
   return !!(task.value?.output || sortedAttachments.value.length)
 })
@@ -255,7 +271,7 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
           <h2 class="editorial-title text-lg font-bold text-ink leading-snug mb-2">
             {{ task.title }}
           </h2>
-          <p class="text-sm text-ink-light leading-relaxed">{{ task.description }}</p>
+          <div class="text-sm text-ink-light leading-relaxed" v-html="renderedDescription"></div>
         </div>
 
         <!-- Meta fields -->
@@ -506,7 +522,7 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
                   </span>
                   <span class="text-[10px] text-ink-muted/50">{{ formatRelativeTime(comment.createdAt) }}</span>
                 </div>
-                <p class="text-xs text-ink-light leading-relaxed" v-html="renderMentions(comment.content)"></p>
+                <div class="text-xs text-ink-light leading-relaxed" v-html="renderCommentContent(comment.content)"></div>
               </div>
             </div>
             <div v-if="!sortedComments.length" class="text-center py-4 text-xs text-ink-muted/50">
@@ -640,7 +656,7 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
             <h2 class="editorial-title text-lg font-bold text-ink leading-snug mb-2">
               {{ task.title }}
             </h2>
-            <p class="text-sm text-ink-light leading-relaxed">{{ task.description }}</p>
+            <div class="text-sm text-ink-light leading-relaxed" v-html="renderedDescription"></div>
           </div>
 
           <!-- Status -->
@@ -849,7 +865,7 @@ const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('det
                   </span>
                   <span class="text-[10px] text-ink-muted/50">{{ formatRelativeTime(comment.createdAt) }}</span>
                 </div>
-                <p class="text-sm text-ink-light leading-relaxed" v-html="renderMentions(comment.content)"></p>
+                <div class="text-sm text-ink-light leading-relaxed" v-html="renderCommentContent(comment.content)"></div>
               </div>
             </div>
             <div v-if="!sortedComments.length" class="text-center py-12 text-xs text-ink-muted/50">
