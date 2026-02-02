@@ -1,5 +1,27 @@
 import { mutation } from "./_generated/server";
 
+export const clearAll = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const tables = [
+      "agents",
+      "tasks",
+      "comments",
+      "attachments",
+      "activity",
+      "documents",
+      "findings",
+    ] as const;
+    for (const table of tables) {
+      const rows = await ctx.db.query(table).collect();
+      for (const row of rows) {
+        await ctx.db.delete(row._id);
+      }
+    }
+    return "All data cleared";
+  },
+});
+
 export const seedAll = mutation({
   args: {},
   handler: async (ctx) => {

@@ -55,3 +55,10 @@ export const updateStatus = mutation({
     await ctx.db.patch(args.id, { status: args.status });
   },
 });
+
+export const remove = mutation({
+  args: { id: v.id("findings") },
+  handler: async (ctx, args) => {
+    await ctx.db.delete(args.id);
+  },
+});

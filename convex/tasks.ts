@@ -38,13 +38,16 @@ export const create = mutation({
     createdBy: v.string(),
     tags: v.array(v.string()),
     assignedTo: v.optional(v.string()),
+    status: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
+    const status =
+      args.status ?? (args.assignedTo ? "assigned" : "inbox");
     return await ctx.db.insert("tasks", {
       title: args.title,
       description: args.description,
-      status: args.assignedTo ? "assigned" : "inbox",
+      status,
       priority: args.priority,
       createdBy: args.createdBy,
       assignedTo: args.assignedTo,
@@ -73,5 +76,39 @@ export const update = mutation({
       Object.entries(updates).filter(([, v]) => v !== undefined)
     );
     await ctx.db.patch(id, { ...filtered, updatedAt: Date.now() });
+  },
+});
+
+export const remove = mutation({
+  args: { id: v.id("tasks") },
+  handler: async (ctx, args) => {
+    // Cascade delete comments
+    const comments = await ctx.db
+      .query("comments")
+      .withIndex("by_taskId", (q) => q.eq("taskId", args.id))
+      .collect();
+    for (const comment of comments) {
+      await ctx.db.delete(comment._id);
+    }
+
+    // Cascade delete attachments
+    const attachments = await ctx.db
+      .query("attachments")
+      .withIndex("by_taskId", (q) => q.eq("taskId", args.id))
+      .collect();
+    for (const attachment of attachments) {
+      await ctx.db.delete(attachment._id);
+    }
+
+    // Cascade delete activity referencing this task
+    const activities = await ctx.db.query("activity").collect();
+    for (const activity of activities) {
+      if (activity.taskId === args.id) {
+        await ctx.db.delete(activity._id);
+      }
+    }
+
+    // Delete the task itself
+    await ctx.db.delete(args.id);
   },
 });
