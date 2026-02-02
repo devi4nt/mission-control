@@ -1,0 +1,32 @@
+{
+  "name": "mission-control",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n convex,vite -c blue,green \"npx convex dev\" \"vite\"",
+    "dev:vite": "vite",
+    "dev:convex": "npx convex dev",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "seed": "npx convex run seed:seedAll"
+  },
+  "dependencies": {
+    "@convex-vue/core": "^0.0.4",
+    "@vueuse/core": "^14.2.0",
+    "convex": "^1.31.7",
+    "vue": "^3.5.24",
+    "vue-router": "^5.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "@types/node": "^24.10.1",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "@vue/tsconfig": "^0.8.1",
+    "concurrently": "^9.2.1",
+    "tailwindcss": "^4.1.18",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.4",
+    "vue-tsc": "^3.1.4"
+  }
+}
