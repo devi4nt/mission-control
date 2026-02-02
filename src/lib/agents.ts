@@ -4,6 +4,7 @@ export const AGENT_COLORS: Record<string, string> = {
   recon: 'var(--color-agent-recon)',
   scribe: 'var(--color-agent-scribe)',
   mark: 'var(--color-agent-mark)',
+  chip: 'var(--color-agent-chip)',
 }
 
 export const AGENT_BG_CLASSES: Record<string, string> = {
@@ -12,6 +13,7 @@ export const AGENT_BG_CLASSES: Record<string, string> = {
   recon: 'bg-agent-recon/10',
   scribe: 'bg-agent-scribe/10',
   mark: 'bg-agent-mark/10',
+  chip: 'bg-agent-chip/10',
 }
 
 export const AGENT_TEXT_CLASSES: Record<string, string> = {
@@ -20,6 +22,7 @@ export const AGENT_TEXT_CLASSES: Record<string, string> = {
   recon: 'text-agent-recon',
   scribe: 'text-agent-scribe',
   mark: 'text-agent-mark',
+  chip: 'text-agent-chip',
 }
 
 export const AGENT_BORDER_CLASSES: Record<string, string> = {
@@ -28,6 +31,7 @@ export const AGENT_BORDER_CLASSES: Record<string, string> = {
   recon: 'border-agent-recon/30',
   scribe: 'border-agent-scribe/30',
   mark: 'border-agent-mark/30',
+  chip: 'border-agent-chip/30',
 }
 
 export function formatRelativeTime(timestamp: number): string {
