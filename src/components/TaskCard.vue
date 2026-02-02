@@ -18,13 +18,20 @@ const props = defineProps<{
   }
 }>()
 
+const emit = defineEmits<{
+  select: [taskId: string]
+}>()
+
 const { data: agents } = useConvexQuery(api.agents.list, {})
 
 const getAgent = (agentId: string) => agents.value?.find((a) => a.agentId === agentId)
 </script>
 
 <template>
-  <div class="bg-white rounded-lg border border-border p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer group active:shadow-md">
+  <div
+    @click="emit('select', task._id)"
+    class="bg-white rounded-lg border border-border p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer group active:shadow-md"
+  >
     <!-- Priority + time -->
     <div class="flex items-center justify-between mb-2">
       <span

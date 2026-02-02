@@ -8,6 +8,10 @@ const props = defineProps<{
   selectedAgent: string | null
 }>()
 
+const emit = defineEmits<{
+  'select-task': [taskId: string]
+}>()
+
 const { data: tasks } = useConvexQuery(api.tasks.list, {})
 
 const columns = [
@@ -75,6 +79,7 @@ const toggleColumn = (colId: string) => {
             v-for="task in tasksByStatus[column.id]"
             :key="task._id"
             :task="task"
+            @select="emit('select-task', $event)"
           />
 
           <div
@@ -117,6 +122,7 @@ const toggleColumn = (colId: string) => {
             v-for="task in tasksByStatus[column.id]"
             :key="task._id"
             :task="task"
+            @select="emit('select-task', $event)"
           />
           <div
             v-if="!tasksByStatus[column.id]?.length"

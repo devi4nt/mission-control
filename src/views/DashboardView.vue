@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import AgentSidebar from '@/components/AgentSidebar.vue'
 import KanbanBoard from '@/components/KanbanBoard.vue'
 import LiveFeed from '@/components/LiveFeed.vue'
+import TaskDetailPanel from '@/components/TaskDetailPanel.vue'
 
 const props = defineProps<{
   activePanel?: string
@@ -13,6 +14,7 @@ const emit = defineEmits<{
 }>()
 
 const selectedAgent = ref<string | null>(null)
+const selectedTaskId = ref<string | null>(null)
 </script>
 
 <template>
@@ -22,7 +24,10 @@ const selectedAgent = ref<string | null>(null)
       :selectedAgent="selectedAgent"
       @select-agent="selectedAgent = $event"
     />
-    <KanbanBoard :selectedAgent="selectedAgent" />
+    <KanbanBoard
+      :selectedAgent="selectedAgent"
+      @select-task="selectedTaskId = $event"
+    />
     <LiveFeed :selectedAgent="selectedAgent" />
   </div>
 
@@ -37,6 +42,7 @@ const selectedAgent = ref<string | null>(null)
     <KanbanBoard
       v-show="props.activePanel === 'tasks'"
       :selectedAgent="selectedAgent"
+      @select-task="selectedTaskId = $event"
       class="mobile-panel"
     />
     <LiveFeed
@@ -45,6 +51,13 @@ const selectedAgent = ref<string | null>(null)
       class="mobile-panel"
     />
   </div>
+
+  <!-- Task detail slide-over / full-screen -->
+  <TaskDetailPanel
+    v-if="selectedTaskId"
+    :taskId="selectedTaskId"
+    @close="selectedTaskId = null"
+  />
 </template>
 
 <style scoped>

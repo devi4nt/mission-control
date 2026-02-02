@@ -22,6 +22,18 @@ export const list = query({
   },
 });
 
+export const byTask = query({
+  args: { taskId: v.id("tasks") },
+  handler: async (ctx, args) => {
+    const results = await ctx.db
+      .query("activity")
+      .withIndex("by_createdAt")
+      .order("desc")
+      .collect();
+    return results.filter((a) => a.taskId === args.taskId);
+  },
+});
+
 export const log = mutation({
   args: {
     agentId: v.string(),
