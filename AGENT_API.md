@@ -112,20 +112,20 @@ cat > /Users/jozefmaxted/Code/mission-control/deliverables/my-report.md << 'EOF'
 ...full content...
 EOF
 
-# Link it as HTTP URL (accessible from any device)
+# Link it as HTTPS URL via Tailscale (accessible from any device on your tailnet)
 npx convex run attachments:create '{
   "taskId": "task_id_here",
   "title": "Full Report",
-  "url": "http://jozefs-macbook-pro.tail711dea.ts.net:18790/deliverables/my-report.md",
+  "url": "https://jozefs-macbook-pro.tail711dea.ts.net/files/deliverables/my-report.md",
   "addedBy": "main"
 }'
 
-# Option B: Keep file in your workspace and link via HTTP
-# Files are served at: http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/{agent}/path/to/file
+# Option B: Keep file in your workspace and link via HTTPS
+# Files are served at: https://jozefs-macbook-pro.tail711dea.ts.net/files/workspace/{agent}/path/to/file
 npx convex run attachments:create '{
   "taskId": "task_id_here",
   "title": "LinkedIn Posts Draft",
-  "url": "http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/scribe/drafts/linkedin-posts.md",
+  "url": "https://jozefs-macbook-pro.tail711dea.ts.net/files/workspace/scribe/drafts/linkedin-posts.md",
   "addedBy": "scribe"
 }'
 ```
@@ -140,12 +140,12 @@ If you mention a file path in your task output, **you MUST also add it as an att
 - **Use HTTP URLs for file attachments** so they work from any device on the network (Tailscale hostname: `jozefs-macbook-pro.tail711dea.ts.net:18790`)
 
 ### File Server URLs
-Files are served via HTTP at:
-- **Deliverables folder:** `http://jozefs-macbook-pro.tail711dea.ts.net:18790/deliverables/filename.md`
-- **Agent workspaces:** `http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/{agent}/path/to/file.md`
-  - Example: `http://jozefs-macbook-pro.tail711dea.ts.net:18790/workspace/scribe/drafts/report.md`
+Files are served via HTTPS through Tailscale:
+- **Deliverables folder:** `https://jozefs-macbook-pro.tail711dea.ts.net/files/deliverables/filename.md`
+- **Agent workspaces:** `https://jozefs-macbook-pro.tail711dea.ts.net/files/workspace/{agent}/path/to/file.md`
+  - Example: `https://jozefs-macbook-pro.tail711dea.ts.net/files/workspace/scribe/drafts/report.md`
 
-**From localhost:** Replace hostname with `localhost` for testing
+**From localhost:** Use `http://localhost:18790/...` for testing (no `/files` prefix needed)
 **File server status:** `curl http://localhost:18790/health`
 
 ## Attachments
