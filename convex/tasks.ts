@@ -44,7 +44,7 @@ export const create = mutation({
     const now = Date.now();
     const status =
       args.status ?? (args.assignedTo ? "assigned" : "inbox");
-    return await ctx.db.insert("tasks", {
+    const taskId = await ctx.db.insert("tasks", {
       title: args.title,
       description: args.description,
       status,
@@ -56,6 +56,26 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
+
+    await ctx.db.insert("activity", {
+      agentId: args.createdBy,
+      action: "task_created",
+      summary: `Created task: ${args.title}`,
+      taskId,
+      createdAt: now,
+    });
+
+    if (args.assignedTo) {
+      await ctx.db.insert("activity", {
+        agentId: args.createdBy,
+        action: "task_assigned",
+        summary: `Assigned task to ${args.assignedTo}`,
+        taskId,
+        createdAt: now,
+      });
+    }
+
+    return taskId;
   },
 });
 
@@ -72,10 +92,47 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const { id, ...updates } = args;
+
+    // Validate status if provided
+    if (args.status) {
+      const validStatuses = ["inbox", "assigned", "in_progress", "review", "done"];
+      if (!validStatuses.includes(args.status)) {
+        throw new Error(
+          `Invalid status: ${args.status}. Must be one of: ${validStatuses.join(", ")}`
+        );
+      }
+    }
+
+    const existing = await ctx.db.get(id);
     const filtered = Object.fromEntries(
       Object.entries(updates).filter(([, v]) => v !== undefined)
     );
-    await ctx.db.patch(id, { ...filtered, updatedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(id, { ...filtered, updatedAt: now });
+
+    if (existing) {
+      const agentId = args.assignedTo ?? existing.assignedTo ?? existing.createdBy;
+
+      if (args.status && args.status !== existing.status) {
+        await ctx.db.insert("activity", {
+          agentId,
+          action: "status_change",
+          summary: `Moved task to ${args.status}`,
+          taskId: id,
+          createdAt: now,
+        });
+      }
+
+      if (args.assignedTo && args.assignedTo !== existing.assignedTo) {
+        await ctx.db.insert("activity", {
+          agentId: existing.assignedTo ?? existing.createdBy,
+          action: "task_assigned",
+          summary: `Assigned task to ${args.assignedTo}`,
+          taskId: id,
+          createdAt: now,
+        });
+      }
+    }
   },
 });
 

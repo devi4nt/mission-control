@@ -16,15 +16,27 @@ npx --prefix /Users/jozefmaxted/Code/mission-control convex run <function> '<jso
 
 ---
 
-## Agent Status
+## Agent Status vs Task Status
 
-### Update your status
+**IMPORTANT:** Agent status and task status are different things:
+
+### Agent Status (WORKING/IDLE/OFFLINE)
+This is the agent's current state - what the agent is doing right now.
+
 ```bash
 npx convex run agents:updateStatus '{"agentId":"main","status":"WORKING"}'
 npx convex run agents:updateStatus '{"agentId":"main","status":"IDLE"}'
 ```
-- `agentId`: "main" (Glitch), "scout", "recon", "scribe", "mark" (marketing)
-- `status`: "WORKING", "IDLE", "OFFLINE"
+- `agentId`: "main" (Glitch), "scout", "recon", "scribe", "mark" (marketing), "chip" (developer)
+- `status`: **"WORKING"**, **"IDLE"**, **"OFFLINE"** (these go to `agents:updateStatus`)
+
+### Task Status (inbox/assigned/in_progress/review/done)
+This is the task's lifecycle state - where the task is in the workflow.
+
+```bash
+npx convex run tasks:update '{"id":"task_id_here","status":"in_progress"}'
+```
+- `status`: **"inbox"**, **"assigned"**, **"in_progress"**, **"review"**, **"done"** (these go to `tasks:update`)
 
 ### Set current task
 ```bash
@@ -58,6 +70,7 @@ npx convex run tasks:update '{
 }'
 ```
 - Can update: status, assignedTo, priority, title, description, output, tags
+- **Valid task statuses:** "inbox", "assigned", "in_progress", "review", "done"
 
 ### Add deliverable output (markdown)
 ```bash
@@ -137,7 +150,9 @@ npx convex run attachments:remove '{"id": "attachment_id"}'
 
 ## Activity Log
 
-### Log activity
+Activity is now **auto-logged** by mutations — creating tasks, updating status, assigning agents, commenting, and reporting findings all generate activity entries automatically. You can still log manually if needed:
+
+### Log activity (manual)
 ```bash
 npx convex run activity:log '{
   "agentId": "main",
@@ -159,6 +174,30 @@ npx convex run comments:create '{
   "agentId": "main",
   "content": "Found some interesting data on competitor X..."
 }'
+```
+
+Use `@agentId` to mention another agent (e.g. `@scout`, `@scribe`). Mentions automatically create notifications for the mentioned agent. Activity is also auto-logged.
+
+---
+
+## Notifications
+
+Notifications are created automatically when an agent is @mentioned in a comment.
+
+### List notifications
+```bash
+npx convex run notifications:list '{"agentId":"scout"}'
+npx convex run notifications:list '{"agentId":"scout","unreadOnly":true}'
+```
+
+### Mark a notification as read
+```bash
+npx convex run notifications:markRead '{"id":"notification_id"}'
+```
+
+### Mark all notifications as read
+```bash
+npx convex run notifications:markAllRead '{"agentId":"scout"}'
 ```
 
 ---
@@ -219,20 +258,22 @@ npx convex run tasks:update '{"id":"abc123","status":"in_progress"}'
 npx convex run activity:log '{"agentId":"main","action":"status_change","summary":"Started work on pricing research","taskId":"abc123"}'
 ```
 
-### Completing a task with deliverables
+### Completing a task (sub-agents → review, NOT done)
 ```bash
-# 1. Add output (primary deliverable — rendered as markdown in dashboard)
-npx convex run tasks:update '{"id":"abc123","status":"done","output":"# Results\n\n## Summary\n- Key finding 1\n- Key finding 2\n\n*Full report attached.*"}'
+# 1. Add output and move to REVIEW (sub-agents must NOT set status to "done")
+npx convex run tasks:update '{"id":"abc123","status":"review","output":"# Results\n\n## Summary\n- Key finding 1\n- Key finding 2\n\n*Full report attached.*"}'
 
 # 2. (Optional) Write full document to deliverables/ and link it
 npx convex run attachments:create '{"taskId":"abc123","title":"Full Report","url":"deliverables/my-report.md","addedBy":"main"}'
 
 # 3. Log completion
-npx convex run activity:log '{"agentId":"main","action":"status_change","summary":"Completed pricing research","taskId":"abc123"}'
+npx convex run activity:log '{"agentId":"main","action":"status_change","summary":"Completed pricing research — moved to review","taskId":"abc123"}'
 
 # 4. Go idle
 npx convex run agents:updateStatus '{"agentId":"main","status":"IDLE"}'
 ```
+
+> **⚠️ Review Process:** Sub-agents (scout, recon, scribe, mark, chip) should ALWAYS move tasks to `review`, never `done`. Glitch (main) or Zef will review the output and either approve → `done` or reject → `in_progress` with feedback. This ensures quality and no AI slop makes it through.
 
 ### Handing off to another agent
 ```bash
