@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { useConvexQuery, useConvexMutation } from '@convex-vue/core'
 import { api } from '../../convex/_generated/api'
 import {
@@ -8,6 +8,7 @@ import {
   AGENT_BG_CLASSES,
   AGENT_TEXT_CLASSES,
 } from '@/lib/agents'
+import { renderMarkdown } from '@/lib/markdown'
 
 const props = defineProps<{
   taskId: string
@@ -29,10 +30,16 @@ const { data: taskActivity } = useConvexQuery(
   api.activity.byTask,
   () => ({ taskId: props.taskId as any })
 )
+const { data: attachments } = useConvexQuery(
+  api.attachments.byTask,
+  () => ({ taskId: props.taskId as any })
+)
 const { data: agents } = useConvexQuery(api.agents.list, {})
 
 const updateTask = useConvexMutation(api.tasks.update)
 const createComment = useConvexMutation(api.comments.create)
+const createAttachment = useConvexMutation(api.attachments.create)
+const removeAttachment = useConvexMutation(api.attachments.remove)
 
 const getAgent = (agentId: string) => agents.value?.find((a) => a.agentId === agentId)
 
@@ -41,6 +48,12 @@ const commentAgent = ref('main')
 const showStatusDropdown = ref(false)
 const showAgentDropdown = ref(false)
 const commentsEnd = ref<HTMLElement | null>(null)
+
+// Attachment form
+const showAttachmentForm = ref(false)
+const attachmentUrl = ref('')
+const attachmentTitle = ref('')
+const attachmentAgent = ref('main')
 
 const statuses = [
   { id: 'inbox', label: 'Inbox', dotColor: 'bg-ink-muted' },
@@ -58,6 +71,40 @@ const sortedComments = computed(() => {
   if (!comments.value) return []
   return [...comments.value].sort((a, b) => a.createdAt - b.createdAt)
 })
+
+const sortedAttachments = computed(() => {
+  if (!attachments.value) return []
+  return [...attachments.value].sort((a, b) => a.createdAt - b.createdAt)
+})
+
+const renderedOutput = computed(() => {
+  if (!task.value?.output) return ''
+  return renderMarkdown(task.value.output)
+})
+
+const hasDeliverables = computed(() => {
+  return !!(task.value?.output || sortedAttachments.value.length)
+})
+
+const attachmentTypeIcon = (type: string) => {
+  switch (type) {
+    case 'doc': return 'D'
+    case 'spreadsheet': return 'S'
+    case 'link': return 'L'
+    case 'image': return 'I'
+    case 'pdf': return 'P'
+    default: return 'F'
+  }
+}
+
+const attachmentTypeBg = (type: string) => {
+  switch (type) {
+    case 'doc': return 'bg-agent-recon/10 text-agent-recon'
+    case 'spreadsheet': return 'bg-agent-scout/10 text-agent-scout'
+    case 'link': return 'bg-agent-scribe/10 text-agent-scribe'
+    default: return 'bg-cream-dark text-ink-muted'
+  }
+}
 
 const actionIcon = (action: string) => {
   switch (action) {
@@ -103,14 +150,35 @@ const handleSubmitComment = async () => {
   commentsEnd.value?.scrollIntoView({ behavior: 'smooth' })
 }
 
-// Close dropdowns when clicking outside
-const handleBackdropClick = () => {
-  showStatusDropdown.value = false
-  showAgentDropdown.value = false
+const handleAddAttachment = async () => {
+  const url = attachmentUrl.value.trim()
+  if (!url) return
+  const title = attachmentTitle.value.trim() || url
+  // Infer type from URL
+  let type = 'link'
+  if (url.includes('docs.google.com/document')) type = 'doc'
+  else if (url.includes('docs.google.com/spreadsheets') || url.includes('sheets.google.com')) type = 'spreadsheet'
+  else if (url.match(/\.(pdf)$/i)) type = 'pdf'
+  else if (url.match(/\.(png|jpg|jpeg|gif|svg|webp)$/i)) type = 'image'
+
+  await createAttachment.mutate({
+    taskId: props.taskId as any,
+    title,
+    url,
+    type,
+    addedBy: attachmentAgent.value,
+  })
+  attachmentUrl.value = ''
+  attachmentTitle.value = ''
+  showAttachmentForm.value = false
+}
+
+const handleRemoveAttachment = async (id: string) => {
+  await removeAttachment.mutate({ id: id as any })
 }
 
 // Active tab for mobile
-const activeTab = ref<'details' | 'comments' | 'activity'>('details')
+const activeTab = ref<'details' | 'deliverables' | 'comments' | 'activity'>('details')
 </script>
 
 <template>
@@ -265,6 +333,109 @@ const activeTab = ref<'details' | 'comments' | 'activity'>('details')
           </div>
         </div>
 
+        <!-- Deliverables -->
+        <div class="px-6 py-4 border-b border-border">
+          <h3 class="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-3">
+            Deliverables
+            <span v-if="sortedAttachments.length" class="text-ink-muted/50 ml-1">{{ sortedAttachments.length }}</span>
+          </h3>
+
+          <!-- Output / markdown content -->
+          <div v-if="task.output" class="bg-white rounded-lg border border-border p-4 mb-3">
+            <div v-html="renderedOutput"></div>
+          </div>
+          <div v-else class="text-xs text-ink-muted/50 mb-3">No output yet</div>
+
+          <!-- Attachments list -->
+          <div v-if="sortedAttachments.length" class="space-y-1.5 mb-3">
+            <a
+              v-for="att in sortedAttachments"
+              :key="att._id"
+              :href="att.url"
+              target="_blank"
+              rel="noopener"
+              class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-border hover:border-border-dark hover:shadow-sm transition-all group bg-white"
+            >
+              <span
+                class="w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold shrink-0"
+                :class="attachmentTypeBg(att.type)"
+              >
+                {{ attachmentTypeIcon(att.type) }}
+              </span>
+              <div class="min-w-0 flex-1">
+                <span class="text-xs font-medium text-ink group-hover:text-ink-light truncate block">
+                  {{ att.title }}
+                </span>
+                <span class="text-[10px] text-ink-muted/50 truncate block">{{ att.url }}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span
+                  v-if="getAgent(att.addedBy)"
+                  class="text-[10px]"
+                  :class="AGENT_TEXT_CLASSES[att.addedBy]"
+                >
+                  {{ getAgent(att.addedBy)?.emoji }}
+                </span>
+                <button
+                  @click.prevent.stop="handleRemoveAttachment(att._id)"
+                  class="w-5 h-5 rounded flex items-center justify-center text-[10px] text-ink-muted/30 hover:text-priority-high hover:bg-priority-high/10 transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  x
+                </button>
+              </div>
+            </a>
+          </div>
+
+          <!-- Add attachment -->
+          <div v-if="!showAttachmentForm">
+            <button
+              @click="showAttachmentForm = true"
+              class="text-[10px] text-ink-muted hover:text-ink font-medium underline underline-offset-2"
+            >
+              + Add attachment
+            </button>
+          </div>
+          <div v-else class="bg-white rounded-lg border border-border p-3 space-y-2">
+            <input
+              v-model="attachmentUrl"
+              type="url"
+              placeholder="URL (https://...)"
+              class="w-full text-xs bg-cream-dark border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-border-dark placeholder:text-ink-muted/40"
+            />
+            <input
+              v-model="attachmentTitle"
+              type="text"
+              placeholder="Title (optional)"
+              class="w-full text-xs bg-cream-dark border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-border-dark placeholder:text-ink-muted/40"
+            />
+            <div class="flex items-center gap-2">
+              <select
+                v-model="attachmentAgent"
+                class="text-[10px] bg-cream-dark border border-border rounded-lg px-2 py-1.5 text-ink-muted"
+              >
+                <option v-for="agent in agents" :key="agent.agentId" :value="agent.agentId">
+                  {{ agent.emoji }} {{ agent.name }}
+                </option>
+              </select>
+              <div class="flex gap-1.5 ml-auto">
+                <button
+                  @click="showAttachmentForm = false; attachmentUrl = ''; attachmentTitle = ''"
+                  class="px-2.5 py-1.5 text-xs text-ink-muted hover:text-ink rounded-lg hover:bg-cream-dark transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  @click="handleAddAttachment"
+                  :disabled="!attachmentUrl.trim()"
+                  class="px-3 py-1.5 bg-ink text-cream text-xs font-medium rounded-lg hover:bg-ink-light transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Comments -->
         <div class="px-6 py-4 border-b border-border">
           <h3 class="text-[10px] font-semibold uppercase tracking-wider text-ink-muted mb-3">
@@ -397,16 +568,17 @@ const activeTab = ref<'details' | 'comments' | 'activity'>('details')
       </div>
 
       <!-- Mobile tab bar -->
-      <div class="flex border-b border-border bg-cream-dark/50 shrink-0">
+      <div class="flex border-b border-border bg-cream-dark/50 shrink-0 overflow-x-auto">
         <button
-          v-for="tab in [
+          v-for="tab in ([
             { id: 'details', label: 'Details' },
+            { id: 'deliverables', label: `Output${hasDeliverables ? ' *' : ''}` },
             { id: 'comments', label: `Comments (${sortedComments.length})` },
             { id: 'activity', label: `Activity (${taskActivity?.length ?? 0})` },
-          ] as const"
+          ] as const)"
           :key="tab.id"
           @click="activeTab = tab.id"
-          class="flex-1 py-3 text-xs font-medium transition-colors relative min-h-[44px]"
+          class="flex-1 py-3 text-xs font-medium transition-colors relative min-h-[44px] whitespace-nowrap px-2"
           :class="
             activeTab === tab.id
               ? 'text-ink after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-ink'
@@ -503,6 +675,108 @@ const activeTab = ref<'details' | 'comments' | 'activity'>('details')
           <div class="text-[10px] text-ink-muted/60 flex justify-between">
             <span>Created {{ formatRelativeTime(task.createdAt) }}</span>
             <span>Updated {{ formatRelativeTime(task.updatedAt) }}</span>
+          </div>
+        </div>
+
+        <!-- Deliverables tab -->
+        <div v-show="activeTab === 'deliverables'" class="p-4 space-y-4 pb-24">
+          <!-- Output -->
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-ink-muted block mb-2">Output</span>
+            <div v-if="task.output" class="bg-white rounded-lg border border-border p-4">
+              <div v-html="renderedOutput"></div>
+            </div>
+            <div v-else class="text-center py-8 text-xs text-ink-muted/50 border border-dashed border-border rounded-lg">
+              No output yet
+            </div>
+          </div>
+
+          <!-- Attachments -->
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-ink-muted block mb-2">
+              Attachments
+              <span v-if="sortedAttachments.length" class="text-ink-muted/50 ml-1">{{ sortedAttachments.length }}</span>
+            </span>
+
+            <div v-if="sortedAttachments.length" class="space-y-1.5 mb-3">
+              <a
+                v-for="att in sortedAttachments"
+                :key="att._id"
+                :href="att.url"
+                target="_blank"
+                rel="noopener"
+                class="flex items-center gap-3 px-3 py-3 rounded-lg border border-border bg-white min-h-[44px]"
+              >
+                <span
+                  class="w-8 h-8 rounded flex items-center justify-center text-xs font-bold shrink-0"
+                  :class="attachmentTypeBg(att.type)"
+                >
+                  {{ attachmentTypeIcon(att.type) }}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <span class="text-sm font-medium text-ink truncate block">{{ att.title }}</span>
+                  <span class="text-[10px] text-ink-muted/50 truncate block">{{ att.url }}</span>
+                </div>
+                <span
+                  v-if="getAgent(att.addedBy)"
+                  class="text-xs shrink-0"
+                >
+                  {{ getAgent(att.addedBy)?.emoji }}
+                </span>
+              </a>
+            </div>
+            <div v-else class="text-center py-6 text-xs text-ink-muted/50 border border-dashed border-border rounded-lg mb-3">
+              No attachments
+            </div>
+
+            <!-- Add attachment (mobile) -->
+            <div v-if="!showAttachmentForm">
+              <button
+                @click="showAttachmentForm = true"
+                class="w-full py-3 text-xs font-medium text-ink-muted border border-border rounded-lg min-h-[44px]"
+              >
+                + Add attachment
+              </button>
+            </div>
+            <div v-else class="bg-white rounded-lg border border-border p-3 space-y-2">
+              <input
+                v-model="attachmentUrl"
+                type="url"
+                placeholder="URL (https://...)"
+                class="w-full text-sm bg-cream-dark border border-border rounded-lg px-3 py-2.5 focus:outline-none focus:border-border-dark placeholder:text-ink-muted/40 min-h-[44px]"
+              />
+              <input
+                v-model="attachmentTitle"
+                type="text"
+                placeholder="Title (optional)"
+                class="w-full text-sm bg-cream-dark border border-border rounded-lg px-3 py-2.5 focus:outline-none focus:border-border-dark placeholder:text-ink-muted/40 min-h-[44px]"
+              />
+              <div class="flex items-center gap-2">
+                <select
+                  v-model="attachmentAgent"
+                  class="text-xs bg-cream-dark border border-border rounded-lg px-2 py-2 text-ink-muted min-h-[44px]"
+                >
+                  <option v-for="agent in agents" :key="agent.agentId" :value="agent.agentId">
+                    {{ agent.emoji }}
+                  </option>
+                </select>
+                <div class="flex gap-1.5 ml-auto">
+                  <button
+                    @click="showAttachmentForm = false; attachmentUrl = ''; attachmentTitle = ''"
+                    class="px-4 py-2.5 text-sm text-ink-muted rounded-lg min-h-[44px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    @click="handleAddAttachment"
+                    :disabled="!attachmentUrl.trim()"
+                    class="px-4 py-2.5 bg-ink text-cream text-sm font-medium rounded-lg disabled:opacity-30 disabled:cursor-not-allowed min-h-[44px]"
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 

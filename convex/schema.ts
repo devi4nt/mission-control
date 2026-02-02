@@ -21,11 +21,21 @@ export default defineSchema({
     assignedTo: v.optional(v.string()),
     createdBy: v.string(),
     tags: v.array(v.string()),
+    output: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_status", ["status"])
     .index("by_assignedTo", ["assignedTo"]),
+
+  attachments: defineTable({
+    taskId: v.id("tasks"),
+    title: v.string(),
+    url: v.string(),
+    type: v.string(),
+    addedBy: v.string(),
+    createdAt: v.number(),
+  }).index("by_taskId", ["taskId"]),
 
   comments: defineTable({
     taskId: v.id("tasks"),

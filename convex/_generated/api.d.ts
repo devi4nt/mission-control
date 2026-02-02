@@ -10,6 +10,7 @@
 
 import type * as activity from "../activity.js";
 import type * as agents from "../agents.js";
+import type * as attachments from "../attachments.js";
 import type * as comments from "../comments.js";
 import type * as documents from "../documents.js";
 import type * as findings from "../findings.js";
@@ -25,6 +26,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   agents: typeof agents;
+  attachments: typeof attachments;
   comments: typeof comments;
   documents: typeof documents;
   findings: typeof findings;

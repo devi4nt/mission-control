@@ -49,6 +49,7 @@ export const create = mutation({
       createdBy: args.createdBy,
       assignedTo: args.assignedTo,
       tags: args.tags,
+      output: undefined,
       createdAt: now,
       updatedAt: now,
     });
@@ -64,6 +65,7 @@ export const update = mutation({
     description: v.optional(v.string()),
     priority: v.optional(v.string()),
     tags: v.optional(v.array(v.string())),
+    output: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const { id, ...updates } = args;
