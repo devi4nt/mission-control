@@ -313,6 +313,117 @@ mission-control/
 └── package.json
 ```
 
+## Our Squad Setup (Reference)
+
+This is how we (Pixelhop) have Mission Control configured. Use it as a reference for setting up your own squad.
+
+### Agents
+
+| ID | Name | Emoji | Role | Type | Model |
+|----|------|-------|------|------|-------|
+| `main` | Glitch | ⚡ | Squad lead — coordinates agents, reviews work, interacts with human | LEAD | Claude Opus 4.5 |
+| `scout` | Scout | 📈 | Growth & marketing intelligence — monitors metrics, identifies opportunities, competitive analysis | SPC | Claude Sonnet 4.5 |
+| `recon` | Recon | 🔍 | Sales & market research — deep dives into markets, pricing, partnerships | SPC | Claude Sonnet 4.5 |
+| `scribe` | Scribe | ✍️ | Content & copy — blog posts, email sequences, social content, documentation | INT | Claude Sonnet 4.5 |
+| `mark` | Mark | 📣 | Marketing strategist — SEO, CRO, ad copy, launch strategies (uses marketing-mode skill) | SPC | Claude Sonnet 4.5 |
+| `chip` | Chip | 💻 | Software engineer — builds features, fixes bugs, PRs to staging only | SPC | Claude Sonnet 4.5 |
+| `canvas` | Canvas | 🎨 | Graphic designer — image generation, screenshots, brand consistency | SPC | Claude Sonnet 4.5 |
+
+### Clawdbot Gateway Config
+
+The lead agent (`main`) runs on the default Clawdbot gateway profile (`~/.clawdbot/clawdbot.json`). The other agents are defined in the `agents.list` array:
+
+```json5
+{
+  "agents": {
+    "defaults": {
+      "model": { "primary": "opus" },
+      "subagents": { "model": "anthropic/claude-sonnet-4-5" }
+    },
+    "list": [
+      { "id": "main", "default": true, "workspace": "~/clawd", "model": "opus" },
+      { "id": "scout", "workspace": "~/clawd-scout", "model": "anthropic/claude-sonnet-4-5" },
+      { "id": "recon", "workspace": "~/clawd-recon", "model": "anthropic/claude-sonnet-4-5" },
+      { "id": "scribe", "workspace": "~/clawd-scribe", "model": "anthropic/claude-sonnet-4-5" }
+    ]
+  }
+}
+```
+
+Note: Some agents (canvas, chip, mark) aren't in the gateway agent list — they run as **subagents** spawned by the lead agent on demand. This is more cost-effective since they don't need their own persistent sessions.
+
+### Agent Workspace Structure
+
+Each agent has its own workspace directory with the same structure:
+
+```
+~/clawd-{agent}/
+├── AGENTS.md      # Operating manual — how the agent should work
+├── SOUL.md        # Identity — who the agent is, personality, role
+├── TOOLS.md       # Local tool notes (camera names, SSH hosts, etc.)
+├── HEARTBEAT.md   # What to check during heartbeat polls
+├── memory/        # Daily memory files (YYYY-MM-DD.md)
+└── ...            # Agent-specific files (brand/, output/, drafts/, etc.)
+```
+
+Key files per agent:
+
+| Agent | Notable Workspace Contents |
+|-------|---------------------------|
+| main (Glitch) | `MEMORY.md` (long-term memory), `sifter/` (project), `content/` |
+| scout | Market research outputs, analytics reports |
+| recon | Sales research, competitor analyses |
+| scribe | Blog drafts, email sequences, social content |
+| mark | Marketing strategies, SEO audits, ad copy |
+| chip | Code-focused — uses Claude Code for all changes |
+| canvas | `brand/` (brand guidelines), `output/` (generated images), `scripts/` |
+
+### How Agents Interact
+
+1. **Lead agent (Glitch) creates tasks** and assigns them to specialists
+2. **Specialists work independently** — they check Mission Control during heartbeats for assigned tasks and @mentions
+3. **When done, specialists set status to `review`** — never `done`
+4. **Lead agent reviews** during heartbeats — approves (`done`) or rejects (`in_progress` with feedback)
+5. **Cross-agent communication** via @mentions in task comments (auto-creates notifications)
+6. **Subagent spawning** — lead agent can spawn specialists as subagents for quick tasks without needing persistent sessions
+
+### Heartbeat Flow
+
+Each agent's `HEARTBEAT.md` includes Mission Control checks:
+
+```markdown
+# HEARTBEAT.md
+
+## Routine Checks
+- [ ] **Notifications** — check for @mentions, respond, mark read
+- [ ] **Assigned tasks** — check for assigned/in_progress tasks
+- [ ] **Task reviews** (lead only) — review tasks in "review" status
+- [ ] **tmux sessions** — check progress on active Claude Code sessions
+```
+
+The lead agent also uses heartbeats to:
+- Monitor subagent sessions for completion
+- Check on long-running Claude Code tasks
+- Rotate through other checks (email, calendar, analytics)
+
+### Services
+
+We run Mission Control as two tmux sessions:
+
+```bash
+# Dashboard (Vue + Convex)
+tmux new-session -d -s mission-ui -c /path/to/mission-control 'pnpm dev'
+
+# File server (Express)
+tmux new-session -d -s mc-files -c /path/to/mission-control 'node file-server.mjs'
+```
+
+The file server is exposed via Tailscale so the dashboard can load images and documents from any device:
+- Dashboard: `http://localhost:5180`
+- File server: `https://your-hostname.tail-scale.ts.net/files/`
+
+---
+
 ## Tips
 
 - **Keep it simple.** Agents interact via CLI commands — no complex integrations needed.
