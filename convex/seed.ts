@@ -65,6 +65,15 @@ export const seedAll = mutation({
           status: "IDLE",
           lastHeartbeat: Date.now() - 600000,
         },
+        {
+          agentId: "mark",
+          name: "Mark",
+          emoji: "📣",
+          role: "Marketing strategist",
+          type: "SPC",
+          status: "IDLE",
+          lastHeartbeat: Date.now() - 900000,
+        },
       ];
       for (const agent of agents) {
         await ctx.db.insert("agents", agent);

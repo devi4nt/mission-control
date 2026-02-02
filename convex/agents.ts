@@ -18,6 +18,33 @@ export const get = query({
   },
 });
 
+export const create = mutation({
+  args: {
+    agentId: v.string(),
+    name: v.string(),
+    emoji: v.string(),
+    role: v.string(),
+    type: v.string(),
+    status: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("agents")
+      .withIndex("by_agentId", (q) => q.eq("agentId", args.agentId))
+      .first();
+    if (existing) throw new Error(`Agent ${args.agentId} already exists`);
+    return await ctx.db.insert("agents", {
+      agentId: args.agentId,
+      name: args.name,
+      emoji: args.emoji,
+      role: args.role,
+      type: args.type,
+      status: args.status ?? "IDLE",
+      lastHeartbeat: Date.now(),
+    });
+  },
+});
+
 export const updateStatus = mutation({
   args: {
     agentId: v.string(),
@@ -81,11 +108,20 @@ export const seed = mutation({
         status: "IDLE",
         lastHeartbeat: Date.now(),
       },
+      {
+        agentId: "mark",
+        name: "Mark",
+        emoji: "📣",
+        role: "Marketing strategist",
+        type: "SPC",
+        status: "IDLE",
+        lastHeartbeat: Date.now(),
+      },
     ];
 
     for (const agent of agents) {
       await ctx.db.insert("agents", agent);
     }
-    return "Seeded 4 agents";
+    return `Seeded ${agents.length} agents`;
   },
 });
